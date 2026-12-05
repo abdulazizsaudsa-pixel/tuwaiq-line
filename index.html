@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RailSim Tuwaiq Line</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, serious operations room at night — precise, quiet, confident.
+   IDEA: the OCC mimic panel of the fictional Tuwaiq Line, with the city lit behind the glass.
+   PICTURE: a live track schematic (tunnel + viaduct) over a stylised Riyadh silhouette, plus a line profile with skyline and dunes.
+   COLOUR and TYPE: night ink #071018, sand #d8b27a, gold #c9a24a, turquoise #2ec4b6; signal red/yellow/green only for states. Readex Pro + IBM Plex Sans/Arabic.
+   LAYOUT: header with clock and controls; mimic panel left, inspector/trains/alarms right; routes, signals, log below. */
+:root{color-scheme:dark;--bg:#071018;--pn:#0b1720;--pn2:#0f1f2b;--ln:#1c3140;--ink:#e6eef2;--mut:#8ea5b2;--sand:#d8b27a;--gold:#c9a24a;--tq:#2ec4b6;--red:#ff5157;--yel:#ffc53d;--grn:#35d07f;--vio:#9d8cff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+html[lang=ar] body{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3,.disp{font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif;font-weight:500;margin:0}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--tq);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+#intro{position:fixed;inset:0;z-index:50;overflow:hidden;background:#0b1026;transition:opacity 1.3s ease, transform 1.6s cubic-bezier(.6,0,.2,1), filter 1.3s}
+#intro.out{opacity:0;transform:scale(1.18);filter:blur(6px);pointer-events:none}
+#scene{position:absolute;inset:0;width:100%;height:100%}
+.iui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:clamp(40px,11vh,120px) 20px 24px;text-align:center}
+.ibadge{display:inline-flex;gap:8px;align-items:center;padding:6px 14px;border:1px solid rgba(216,178,122,.45);border-radius:999px;color:var(--sand);font-size:13px;background:rgba(7,16,24,.45);backdrop-filter:blur(4px)}
+.ibadge i{width:7px;height:7px;border-radius:50%;background:var(--tq);box-shadow:0 0 10px var(--tq)}
+#intro h1{font-size:clamp(34px,6.2vw,76px);line-height:1.04;font-weight:700;letter-spacing:.02em;margin-top:22px;text-wrap:balance;color:#fff;text-shadow:0 4px 40px rgba(0,0,0,.55)}
+#intro h1 span{color:var(--sand)}
+#intro .isub{font-size:clamp(16px,2vw,21px);color:#f3e6cf;max-width:640px;margin:14px 0 30px;text-wrap:balance}
+.enter{min-height:52px;padding:0 30px;border-radius:12px;border:1px solid var(--sand);background:linear-gradient(180deg,#e2c08a,#b8904a);color:#1a1207;font-family:"Readex Pro",sans-serif;font-weight:700;letter-spacing:.06em;box-shadow:0 10px 40px rgba(201,162,74,.35);transition:transform .2s, box-shadow .2s}
+.enter:hover{transform:translateY(-2px);box-shadow:0 14px 50px rgba(46,196,182,.35)}
+.idisc{margin-top:auto;font-size:13px;color:#c7d3da;background:rgba(7,16,24,.55);padding:8px 14px;border-radius:8px;max-width:760px}
+.langb{position:absolute;top:16px;inset-inline-end:16px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(216,178,122,.5);background:rgba(7,16,24,.55);color:var(--sand)}
+@keyframes ride{from{transform:translateX(-1100px)}to{transform:translateX(1750px)}}
+@keyframes twinkle{50%{opacity:.25}}
+#itrain{animation:ride 15s linear infinite}
+.star{animation:twinkle 3s ease-in-out infinite}
+</style>
+<div id="intro">
+<svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1030"/><stop offset=".38" stop-color="#2b2350"/><stop offset=".62" stop-color="#8a4a52"/><stop offset=".78" stop-color="#d98a4e"/><stop offset=".86" stop-color="#f2be78"/></linearGradient>
+<radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff1cf"/><stop offset=".35" stop-color="#ffc47a" stop-opacity=".9"/><stop offset="1" stop-color="#ff9a4a" stop-opacity="0"/></radialGradient>
+<linearGradient id="dune1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4a2c"/><stop offset="1" stop-color="#2a1a14"/></linearGradient>
+<linearGradient id="dune2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d2a22"/><stop offset="1" stop-color="#120c0d"/></linearGradient>
+<linearGradient id="twrG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a1830"/><stop offset=".6" stop-color="#232242"/><stop offset="1" stop-color="#3a2f45"/></linearGradient>
+<linearGradient id="carG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f7"/><stop offset=".55" stop-color="#d9dfe3"/><stop offset="1" stop-color="#9aa6ae"/></linearGradient>
+<pattern id="winp" width="9" height="12" patternUnits="userSpaceOnUse"><rect x="2" y="3" width="3" height="4" fill="#ffd796" opacity=".55"/></pattern>
+<g id="car"><rect x="0" y="0" width="200" height="44" rx="6" fill="url(#carG)"/><rect x="0" y="27" width="200" height="4" fill="#2ec4b6"/><rect x="0" y="32" width="200" height="2" fill="#c9a24a"/><g fill="#18303d"><rect x="14" y="8" width="26" height="14" rx="2"/><rect x="58" y="6" width="14" height="22" rx="1"/><rect x="88" y="8" width="26" height="14" rx="2"/><rect x="128" y="6" width="14" height="22" rx="1"/><rect x="158" y="8" width="26" height="14" rx="2"/></g><g fill="#ffe3ad" opacity=".55"><rect x="16" y="10" width="22" height="10"/><rect x="90" y="10" width="22" height="10"/><rect x="160" y="10" width="22" height="10"/></g><rect x="20" y="44" width="40" height="7" rx="3" fill="#20262b"/><rect x="140" y="44" width="40" height="7" rx="3" fill="#20262b"/></g>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/>
+<g fill="#fff"><circle class="star" cx="120" cy="80" r="1.4"/><circle class="star" cx="380" cy="140" r="1.1" style="animation-delay:1s"/><circle class="star" cx="640" cy="60" r="1.3"/><circle class="star" cx="980" cy="110" r="1" style="animation-delay:2s"/><circle class="star" cx="1260" cy="70" r="1.5"/><circle class="star" cx="1500" cy="160" r="1.1" style="animation-delay:.6s"/><circle class="star" cx="820" cy="190" r=".9"/></g>
+<circle cx="560" cy="690" r="170" fill="url(#sun)"/>
+<path d="M0 690 C200 650 380 670 560 660 C760 648 980 680 1200 662 C1380 650 1500 668 1600 660 V760 H0Z" fill="#5a3a3c" opacity=".55"/>
+<g id="far" fill="#2a2440" opacity=".85"><rect x="40" y="590" width="40" height="110"/><rect x="95" y="560" width="30" height="140"/><rect x="140" y="610" width="55" height="90"/><rect x="230" y="575" width="34" height="125"/><rect x="290" y="600" width="60" height="100"/><rect x="380" y="540" width="26" height="160"/><rect x="430" y="595" width="48" height="105"/><rect x="600" y="585" width="40" height="115"/><rect x="660" y="560" width="30" height="140"/><rect x="900" y="590" width="44" height="110"/><rect x="960" y="610" width="60" height="90"/><rect x="1500" y="580" width="40" height="120"/><rect x="1550" y="600" width="50" height="100"/></g>
+<g fill="url(#twrG)"><g id="twr">
+<path d="M745 700 L758 330 Q805 170 852 330 L865 700 Z M778 318 Q805 238 832 318 L826 352 Q805 300 784 352 Z" fill-rule="evenodd"/>
+<path d="M1010 700 L1020 360 L1046 250 L1072 360 L1082 700 Z"/><path d="M1046 250 L1046 196" stroke="#3a2f45" stroke-width="4"/>
+<path d="M1180 700 V430 L1210 380 L1240 430 V700Z"/><path d="M1250 700 V350 L1272 300 L1300 340 V700Z"/><path d="M1310 700 V470 H1360 V700Z"/><path d="M1370 700 V400 L1400 410 L1420 380 V700Z"/><path d="M1430 700 V520 H1480 V700Z"/><path d="M1120 700 V520 L1150 500 L1170 520 V700Z"/>
+<path d="M520 700 V520 H580 V700Z"/><path d="M890 700 V560 H950 V700Z"/>
+</g></g>
+<use href="#twr" fill="url(#winp)"/>
+<circle cx="1046" cy="292" r="15" fill="#f4c46d"/><circle cx="1046" cy="292" r="30" fill="#f4c46d" opacity=".18"/>
+<path d="M784 352 Q805 300 826 352" stroke="#ffd796" stroke-width="3" fill="none" opacity=".6"/>
+<g fill="#1b1530"><rect x="0" y="618" width="1600" height="14"/><rect x="0" y="632" width="1600" height="4" fill="#c9a24a" opacity=".55"/></g>
+<g fill="#16112a"><rect x="60" y="636" width="22" height="120"/><rect x="300" y="636" width="22" height="120"/><rect x="540" y="636" width="22" height="120"/><rect x="780" y="636" width="22" height="120"/><rect x="1020" y="636" width="22" height="120"/><rect x="1260" y="636" width="22" height="120"/><rect x="1500" y="636" width="22" height="120"/></g>
+<g id="itrain"><g transform="translate(0,566)"><use href="#car"/><use href="#car" x="206"/><use href="#car" x="412"/><path d="M618 0 H650 Q690 4 700 30 L702 44 H618Z" fill="url(#carG)"/><path d="M652 6 Q680 10 690 28 H652Z" fill="#18303d"/><rect x="618" y="27" width="84" height="4" fill="#2ec4b6"/><circle cx="696" cy="38" r="3" fill="#fff6d8"/><path d="M702 36 L900 20 L900 56 Z" fill="#fff1c9" opacity=".12"/></g></g>
+<path d="M0 760 C180 720 340 740 520 770 C700 800 860 740 1060 750 C1260 760 1420 720 1600 740 V900 H0Z" fill="url(#dune1)"/>
+<path d="M0 820 C220 790 420 840 640 830 C880 818 1080 860 1320 840 C1460 830 1540 845 1600 840 V900 H0Z" fill="url(#dune2)"/>
+</svg>
+<div class="iui">
+<button class="langb" data-a="lang" id="langI">العربية</button>
+<span class="ibadge"><i></i><span data-i="kicker">RailSim · Tuwaiq Line Edition</span></span>
+<h1 data-i="welcome">WELCOME TO <span>TUWAIQ LINE</span></h1>
+<p class="isub" data-i="sub">Experience the Technology Behind Urban Rail Operations.</p>
+<button class="enter" id="enter" data-i="enter">ENTER CONTROL ROOM</button>
+<p class="idisc" data-i="fict">Fictional educational simulation. Tuwaiq Line is an invented name and does not represent any official rail or metro system in Riyadh.</p>
+</div>
+</div>
+
+<style>
+#boot{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:radial-gradient(circle at 50% 40%,#0e2230,#050b10 70%)}
+#boot.on{display:grid}
+#boot .b{font-family:"IBM Plex Mono",monospace;color:var(--tq);font-size:14px;line-height:1.9;min-width:280px}
+#boot .b div{opacity:0;animation:bl .3s forwards}
+@keyframes bl{to{opacity:1}}
+#app{opacity:0;transition:opacity .9s}
+#app.on{opacity:1}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:12px max(2vw,12px);border-bottom:1px solid var(--ln);background:linear-gradient(180deg,#0c1a24,#081219)}
+.brand{display:flex;gap:12px;align-items:center;margin-inline-end:auto}
+.brand svg{width:42px;height:42px;flex:none}
+.brand h1{font-size:20px;letter-spacing:.06em;line-height:1.1;color:#fff}
+.brand h1 small{display:block;font-size:13px;letter-spacing:.14em;color:var(--sand);font-weight:400}
+.clock{font-size:24px;color:var(--sand)}
+.clk small{display:block;font-size:12px;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{min-height:40px;padding:0 12px;border-radius:9px;border:1px solid var(--ln);background:var(--pn2);font-size:14px}
+.btn:hover{border-color:var(--tq)}
+.btn.on{border-color:var(--tq);background:rgba(46,196,182,.15);color:#bff5ef}
+.btn.warn{border-color:#7a2a2e;color:#ffb3b6}
+.btn.warn.on{background:var(--red);color:#fff;border-color:var(--red)}
+.btn.gold{border-color:rgba(216,178,122,.5);color:var(--sand)}
+.seg{display:inline-flex;border:1px solid var(--ln);border-radius:9px;overflow:hidden}
+.seg button{min-height:40px;min-width:40px;border:0;background:var(--pn2);font-size:13px}
+.seg button.on{background:var(--tq);color:#032;font-weight:600}
+.najdi{height:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 8 L8 0 L16 8Z' fill='%23c9a24a' fill-opacity='.35'/%3E%3C/svg%3E") repeat-x;opacity:.8}
+.disc{font-size:13px;color:var(--mut);padding:6px max(2vw,12px);background:#0a141c;border-bottom:1px solid var(--ln)}
+.disc b{color:var(--sand);font-weight:500}
+</style>
+<div id="boot"><div class="b" id="bootTxt"></div></div>
+<div id="app">
+<header class="top">
+<div class="brand">
+<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="#c9a24a" stroke-width="1.6"><rect x="10" y="10" width="28" height="28" rx="3"/><rect x="10" y="10" width="28" height="28" rx="3" transform="rotate(45 24 24)"/></g><circle cx="24" cy="24" r="7" fill="#2ec4b6"/><path d="M17 24h14" stroke="#071018" stroke-width="2.4"/></svg>
+<h1><span data-i="title1">TUWAIQ LINE</span><small data-i="title2">OPERATIONS CONTROL CENTRE</small></h1>
+</div>
+<div class="clk"><div class="clock mono" id="clock">06:00:00</div><small data-i="simtime">Simulation time</small></div>
+<div class="ctl">
+<button class="btn" id="pauseB" data-a="pause">Pause</button>
+<div class="seg" id="spd"><button data-a="spd:1" class="on">×1</button><button data-a="spd:2">×2</button><button data-a="spd:5">×5</button><button data-a="spd:10">×10</button></div>
+<button class="btn on" id="arsB" data-a="ars" title="Automatic route setting">ARS</button>
+<button class="btn gold" data-a="dispatch" data-i="dispatch">Dispatch from depot</button>
+<button class="btn warn" id="esaB" data-a="esa" data-i="esa">Emergency stop all</button>
+<button class="btn gold" data-a="lang" id="langB">العربية</button>
+</div>
+</header>
+<div class="najdi"></div>
+<div class="disc"><b data-i="fictS">Educational fictional simulation</b> · <span data-i="fict2">Station names are inspired by Riyadh locations; the track layout, signalling and operations are invented for learning and do not represent any official rail or metro infrastructure in Riyadh.</span></div>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px;padding:12px max(1.2vw,10px) 20px}
+.panel{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+.ph{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.ph h2{font-size:16px;color:#fff}
+.ph .cnt{font-size:13px;color:var(--mut)}
+.net{grid-column:1;grid-row:1/3}
+.side{grid-column:2;grid-row:1/3;display:grid;gap:12px;align-content:start}
+.lower{grid-column:1/-1;display:grid;grid-template-columns:1.1fr 1fr 1.2fr;gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.kpi{background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:8px 10px}
+.kpi b{display:block;font:500 24px/1.1 "Readex Pro",sans-serif;color:#fff}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.al b{color:var(--red)}
+.schwrap{overflow-x:auto;border-radius:10px;background:radial-gradient(ellipse at 55% 50%,#0f2533,#08131b 75%);border:1px solid var(--ln)}
+#sch{display:block;width:100%;min-width:820px;height:auto;direction:ltr}
+#prof{display:block;width:100%;min-width:820px;height:auto;direction:ltr}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-inline-end:6px}
+.legend .d{width:10px;height:10px;border-radius:50%}
+.hit{stroke:transparent;stroke-width:16;cursor:pointer}
+[data-k]{cursor:pointer}
+@keyframes blink{50%{opacity:.25}}
+.blink{animation:blink 1s steps(2) infinite}
+.sel{filter:drop-shadow(0 0 5px #fff)}
+@media(max-width:1180px){main{grid-template-columns:minmax(0,1fr)}.net,.side{grid-column:1;grid-row:auto}.side{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.brand h1{font-size:17px}.clock{font-size:20px}}
+</style>
+<main>
+<section class="panel net">
+<div class="ph"><h2 data-i="net">Network overview</h2><span class="cnt" data-i="netsub">Line simulation · KAFD ⇄ King Abdullah Park</span></div>
+<div class="kpis" id="kpis"></div>
+<div class="schwrap"><svg id="sch" viewBox="0 0 1100 400" role="img" aria-label="Track schematic"></svg></div>
+<div class="legend" id="legend"></div>
+<div class="ph" style="margin-top:14px"><h2 data-i="profT">Line profile</h2><span class="cnt" data-i="profS">Elevated and underground sections</span></div>
+<div class="schwrap"><svg id="prof" viewBox="0 0 1100 180" aria-hidden="true"></svg></div>
+</section>
+
+<style>
+.insp .kind{font-size:13px;color:var(--sand)}
+.insp h3{font-size:22px;color:#fff;margin:2px 0 8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin-bottom:10px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;text-align:end}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.acts .btn{min-height:40px}
+.why{font-size:13px;color:#ffb98a;margin:2px 0 6px}
+.rrow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--ln)}
+.tip{font-size:14px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{font-weight:500;color:var(--mut);text-align:start;padding:5px 6px;border-bottom:1px solid var(--ln)}
+td{padding:6px;border-bottom:1px solid #12222d;vertical-align:top}
+td.n{text-align:end;font-family:"IBM Plex Mono",monospace}
+tr.click{cursor:pointer}tr.click:hover td{background:#10212d}
+tr.selr td{background:rgba(46,196,182,.12)}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12.5px;border:1px solid currentColor}
+.c-run{color:var(--tq)}.c-dwell{color:var(--gold)}.c-wait{color:#ff8a5c}.c-fault{color:var(--red)}.c-hold{color:var(--vio)}.c-caution{color:var(--yel)}.c-mut{color:var(--mut)}
+.al{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start;padding:8px;border-radius:8px;background:var(--pn2);border:1px solid var(--ln);margin-bottom:6px;font-size:13.5px}
+.al .sv{font-size:12px;padding:1px 7px;border-radius:5px;font-weight:600}
+.al.c .sv{background:var(--red);color:#fff}.al.M .sv{background:#ff8a5c;color:#200}.al.m .sv{background:var(--yel);color:#221}
+.al.c.un{border-color:var(--red);animation:blink 1.2s steps(2) infinite}
+.al small{display:block;color:var(--mut);font-family:"IBM Plex Mono",monospace}
+.al .btn{min-height:34px;font-size:12.5px;padding:0 9px}
+.scrollbox{max-height:330px;overflow:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--ln)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut)}}
+</style>
+<aside class="side">
+<section class="panel insp"><div class="ph"><h2 data-i="insp">Selection</h2></div><div id="inspInfo"></div><div id="inspAct"></div></section>
+<section class="panel"><div class="ph"><h2 data-i="trains">Trains</h2><span class="cnt" id="trCnt"></span></div><div class="scrollbox"><table class="stack" id="trT"></table></div></section>
+<section class="panel"><div class="ph"><h2 data-i="alarms">Active alarms</h2><span class="cnt" id="alCnt"></span></div><div class="scrollbox" id="alL"></div></section>
+</aside>
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{display:inline-flex;gap:6px;align-items:center;min-height:32px;padding:0 9px;border-radius:7px;background:var(--pn2);border:1px solid var(--ln);font-size:12.5px;font-family:"IBM Plex Mono",monospace;cursor:pointer}
+.chip i{width:10px;height:10px;border-radius:50%}
+.chip.occ{border-color:#7a2a2e;background:rgba(255,81,87,.14)}
+.chip.rt{border-color:#1f6f68;background:rgba(46,196,182,.12)}
+.chip.fl{border-color:#ff8a5c;background:repeating-linear-gradient(45deg,rgba(255,138,92,.25) 0 4px,transparent 4px 8px)}
+h4{font:500 13px "Readex Pro",sans-serif;color:var(--sand);margin:10px 0 6px}
+.log{font-size:13px;max-height:360px;overflow:auto}
+.log div{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:4px 0;border-bottom:1px solid #12222d}
+.log time{color:var(--sand);font-family:"IBM Plex Mono",monospace}
+.log .w{color:#ffb98a}.log .e{color:#ff8f93}.log .g{color:#9ee9e1}
+details.ex{margin:0 max(1.2vw,10px) 24px;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px 16px}
+details.ex summary{cursor:pointer;font:500 16px "Readex Pro",sans-serif;color:#fff;min-height:32px}
+.exg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px}
+.exg div{background:var(--pn2);border-radius:10px;padding:10px 12px;font-size:14px;color:#c9d6dd}
+.exg b{display:block;color:var(--tq);font-weight:500;margin-bottom:4px}
+</style>
+<div class="lower">
+<section class="panel"><div class="ph"><h2 data-i="routes">Route status</h2><span class="cnt" id="rtCnt"></span></div><table class="stack" id="rtT"></table></section>
+<section class="panel"><div class="ph"><h2 data-i="sigs">Signal states</h2></div><div class="chips" id="sigC"></div><h4 data-i="occ">Track occupancy</h4><div class="chips" id="occC"></div><h4 data-i="pts">Points</h4><div class="chips" id="ptC"></div></section>
+<section class="panel"><div class="ph"><h2 data-i="log">Operational event log</h2></div><div class="log" id="logL"></div></section>
+</div>
+</main>
+<details class="ex"><summary data-i="exT">How the technology works</summary><div class="exg" id="exG"></div></details>
+</div>
+
+<script>
+{
+/* ---------- i18n ---------- */
+const D={en:{
+kicker:'RailSim · Tuwaiq Line Edition',welcome:'WELCOME TO <span>TUWAIQ LINE</span>',sub:'Experience the Technology Behind Urban Rail Operations.',enter:'ENTER CONTROL ROOM',
+fict:'Fictional educational simulation. Tuwaiq Line is an invented name and does not represent any official rail or metro system in Riyadh.',
+title1:'TUWAIQ LINE',title2:'OPERATIONS CONTROL CENTRE',simtime:'Simulation time',dispatch:'Dispatch from depot',esa:'Emergency stop all',esaOff:'Release emergency stop',pause:'Pause',run:'Resume',
+fictS:'Educational fictional simulation',fict2:'Station names are inspired by Riyadh locations; the track layout, signalling and operations are invented for learning and do not represent any official rail or metro infrastructure in Riyadh.',
+net:'Network overview',netsub:'Line simulation · KAFD ⇄ King Abdullah Park',profT:'Line profile',profS:'Elevated and underground sections',insp:'Selection',trains:'Trains',alarms:'Active alarms',routes:'Route status',sigs:'Signal states',occ:'Track occupancy',pts:'Points',log:'Operational event log',exT:'How the technology works',
+k_svc:'In service',k_dep:'In depot',k_rt:'Routes set',k_al:'Active alarms',k_atp:'ATP interventions',
+lg_free:'Clear section',lg_occ:'Occupied',lg_rt:'Route set',lg_fail:'Track circuit failed',lg_G:'Proceed',lg_Y:'Caution',lg_R:'Danger',lg_ctrl:'Controlled signal (ringed)',
+st_KAFD:'KAFD',st_OLAYA:'Al Olaya',st_MUSEUM:'National Museum',st_HOKM:'Qasr Al Hokm',st_KAP:'King Abdullah Park',
+pf:'Platform',pfS:'P',trk:'Track',xo:'Crossover',dlead:'Depot lead',depot:'Depot',occc:'Operations Control Centre',zl_ug:'Underground · twin-bore tunnel',zl_el:'Elevated viaduct',portal:'Portal',map:'Riyadh (stylised)',
+th_tr:'Train',th_loc:'Location',th_spd:'km/h',th_st:'Status',th_nx:'Next stop',th_rt:'Route',th_fr:'From',th_to:'To',
+s_run:'Running',s_dwell:'Dwelling · doors open',s_wait:'Stopped at signal',s_hold:'Held at platform',s_fault:'Train fault',s_caution:'Caution · 25 km/h',s_esa:'Emergency braking',s_dep:'→ Depot',
+r_free:'Available',r_setting:'Setting…',r_set:'Set',r_used:'Train on route',r_cancel:'Cancelling',
+a_G:'Proceed',a_Y:'Caution',a_R:'Danger',a_X:'Lamp failure',
+sel0:'Select a signal, point, track section or train on the diagram, or any row below, to inspect and control it.',sel0b:'ARS sets routes automatically. Switch it off to set every route yourself.',
+k_auto:'Automatic signal',k_ctrl:'Controlled signal',k_pt:'Point machine',k_blk:'Track section',k_tr:'Train',
+f_asp:'Aspect',f_prot:'Protects',f_pos:'Position',f_lock:'Status',f_len:'Length',f_lim:'Speed limit',f_occ:'Occupancy',f_zone:'Section',f_spd:'Speed',f_st:'Status',f_loc:'Location',f_nx:'Next stop',f_ma:'Movement authority',f_tgt:'ATP permitted speed',f_dw:'Dwell remaining',
+b_set:'Set',b_can:'Cancel',b_lf:'Simulate lamp failure',b_lr:'Repair lamp',p_N:'Normal',p_R:'Reverse',p_mv:'Moving',p_lr:'Locked by route',p_lt:'Track locked',p_free:'Free to move',p_fl:'Failed · no detection',b_tN:'Throw Normal',b_tR:'Throw Reverse',b_pf:'Simulate point failure',b_pr:'Repair point',
+z_ug:'Underground',z_el:'Elevated',z_dep:'Depot lead',clear:'Clear',failed:'Failed (shows occupied)',b_tf:'Simulate track circuit failure',b_tr:'Repair track circuit',
+b_hold:'Hold at platform',b_rel:'Release hold',b_dep:'Send to depot',b_undep:'Keep in service',b_flt:'Inject train fault',b_rst:'Reset train',b_pass:'Authorise pass at danger',
+ack:'Acknowledge',noal:'No active alarms',sv_c:'CRIT',sv_M:'MAJ',sv_m:'MIN',
+al_tc:'Track circuit {b} failed – showing occupied',al_sig:'Signal {s} lamp failure',al_pt:'Point {p} lost detection',al_tr:'Train {t} fault – emergency brake applied',al_wait:'Train {t} held at signal {s} for over 40 s',al_esa:'Emergency stop all trains is active',
+lg_on:'OCC online · interlocking, ATS and ATP links healthy',lg_rq:'Route {r} requested by {by}',lg_rs:'Route {r} set · signal {s} cleared',lg_rr:'Route {r} released',lg_rf:'Route {r} refused: {why}',lg_rc:'Route {r} cancelled',lg_rcl:'Route {r} cancelling · approach locking 20 s',lg_pm:'Point {p} detected {pos}',lg_arr:'{t} arrived at {st}',lg_dep:'{t} departed {st}',lg_rev:'{t} changed ends at {st} (turnback)',lg_atp:'ATP intervention on {t} · brake demand',lg_disp:'{t} dispatched from depot',lg_stab:'{t} stabled in depot',lg_pass:'{t} authorised past {s} at danger · 25 km/h',lg_ok:'{x} restored',lg_hold:'{t} held at {st}',lg_relh:'{t} hold released',lg_dq:'{t} will run to depot',lg_dqx:'{t} kept in service',lg_rsto:'{t} reset · ATP restored',lg_spad:'{t} passed {s} at danger',lg_esa1:'Emergency stop all trains applied',lg_esa0:'Emergency stop released',lg_used:'{t} entered route {r}',
+w_conf:'conflicts with {r}',w_occ:'section {b} occupied',w_pf:'point {p} failed',w_pl:'point {p} locked',w_busy:'route already active',w_used:'train already on route',
+by_ars:'ARS',by_op:'operator',dep_busy:'Depot lead is occupied',dep_none:'No trains in depot',
+ex:[['Track circuits','Each section is a track circuit. A train’s wheels short the rails, so the interlocking sees the section as occupied. A failed circuit shows occupied too: failure is always on the safe side.'],['Signals and aspects','Automatic signals clear by themselves: red if the section ahead is occupied, yellow if the next signal is red, green otherwise. Controlled signals stay red until a route is set.'],['Interlocking (IXL)','A route is only set when its sections are clear, its points are in position and no conflicting route is active. Once set, the points lock until the train has passed.'],['ATP','Automatic Train Protection computes a braking curve to the end of the movement authority (the next red signal, a buffer or a train ahead) and brakes the train if it goes too fast.'],['ATS and ARS','Automatic Train Supervision tracks every train. Automatic Route Setting requests routes at the terminals: turnback over the scissors crossover and movements to and from the depot.'],['Turnback','At KAFD and King Abdullah Park, trains arrive on either platform through a scissors crossover, change ends during the dwell, and depart on the opposite track.']]
+},ar:{
+kicker:'ريل سيم · نسخة خط طويق',welcome:'مرحباً بكم في <span>خط طويق</span>',sub:'اكتشف التقنية التي تُدار بها عمليات النقل الحضري بالقطارات.',enter:'الدخول إلى غرفة التحكم',
+fict:'محاكاة تعليمية افتراضية، و"خط طويق" اسم افتراضي لا يمثّل أي منظومة قطارات أو مترو رسمية في الرياض.',
+title1:'خط طويق',title2:'مركز التحكم بالعمليات',simtime:'وقت المحاكاة',dispatch:'إطلاق قطار من المستودع',esa:'إيقاف طارئ لجميع القطارات',esaOff:'رفع الإيقاف الطارئ',pause:'إيقاف مؤقت',run:'استئناف',
+fictS:'محاكاة تعليمية افتراضية',fict2:'أسماء المحطات مستوحاة من مواقع في الرياض، أما مخطط المسارات والإشارات والتشغيل فهي افتراضية لأغراض التعلّم ولا تمثّل أي بنية تحتية رسمية للقطارات أو المترو في الرياض.',
+net:'نظرة عامة على الشبكة',netsub:'محاكاة خط · المركز المالي ⇄ حديقة الملك عبدالله',profT:'المقطع الطولي للخط',profS:'المقاطع العلوية والنفقية',insp:'العنصر المحدد',trains:'القطارات',alarms:'الإنذارات النشطة',routes:'حالة المسارات',sigs:'حالة الإشارات',occ:'إشغال المقاطع',pts:'مفاتيح التحويل',log:'سجل الأحداث التشغيلية',exT:'كيف تعمل التقنية',
+k_svc:'في الخدمة',k_dep:'في المستودع',k_rt:'مسارات مضبوطة',k_al:'إنذارات نشطة',k_atp:'تدخلات الحماية الآلية',
+lg_free:'مقطع خالٍ',lg_occ:'مشغول',lg_rt:'مسار مضبوط',lg_fail:'عطل دائرة المسار',lg_G:'مسموح',lg_Y:'تحذير',lg_R:'خطر',lg_ctrl:'إشارة متحكَّم بها (بحلقة)',
+st_KAFD:'المركز المالي',st_OLAYA:'العليا',st_MUSEUM:'المتحف الوطني',st_HOKM:'قصر الحكم',st_KAP:'حديقة الملك عبدالله',
+pf:'رصيف',pfS:'ر',trk:'المسار',xo:'تقاطع تحويلي',dlead:'خط المستودع',depot:'المستودع',occc:'مركز التحكم بالعمليات',zl_ug:'مقطع نفقي · نفق مزدوج',zl_el:'جسر علوي',portal:'مدخل النفق',map:'الرياض (رسم تعبيري)',
+th_tr:'القطار',th_loc:'الموقع',th_spd:'كم/س',th_st:'الحالة',th_nx:'المحطة التالية',th_rt:'المسار',th_fr:'من',th_to:'إلى',
+s_run:'في الحركة',s_dwell:'توقف بالمحطة · الأبواب مفتوحة',s_wait:'متوقف عند إشارة',s_hold:'محتجز على الرصيف',s_fault:'عطل في القطار',s_caution:'سير بحذر · 25 كم/س',s_esa:'فرملة طارئة',s_dep:'← المستودع',
+r_free:'متاح',r_setting:'جارٍ الضبط…',r_set:'مضبوط',r_used:'قطار على المسار',r_cancel:'جارٍ الإلغاء',
+a_G:'مسموح',a_Y:'تحذير',a_R:'خطر',a_X:'عطل المصباح',
+sel0:'اختر إشارة أو مفتاح تحويل أو مقطع مسار أو قطاراً من المخطط، أو أي صف في الجداول، لعرضه والتحكم به.',sel0b:'يضبط نظام ضبط المسار الآلي المسارات تلقائياً. أوقفه لتضبط كل مسار بنفسك.',
+k_auto:'إشارة آلية',k_ctrl:'إشارة متحكَّم بها',k_pt:'مفتاح تحويل',k_blk:'مقطع مسار',k_tr:'قطار',
+f_asp:'المؤشر',f_prot:'تحمي',f_pos:'الوضع',f_lock:'الحالة',f_len:'الطول',f_lim:'حد السرعة',f_occ:'الإشغال',f_zone:'نوع المقطع',f_spd:'السرعة',f_st:'الحالة',f_loc:'الموقع',f_nx:'المحطة التالية',f_ma:'تفويض الحركة',f_tgt:'السرعة المسموحة',f_dw:'المتبقي من التوقف',
+b_set:'ضبط',b_can:'إلغاء',b_lf:'محاكاة عطل المصباح',b_lr:'إصلاح المصباح',p_N:'عادي',p_R:'معكوس',p_mv:'قيد الحركة',p_lr:'مقفل بمسار',p_lt:'مقفل بالإشغال',p_free:'حر الحركة',p_fl:'معطل · فقدان الكشف',b_tN:'تحويل إلى عادي',b_tR:'تحويل إلى معكوس',b_pf:'محاكاة عطل المفتاح',b_pr:'إصلاح المفتاح',
+z_ug:'نفقي',z_el:'علوي',z_dep:'خط المستودع',clear:'خالٍ',failed:'معطل (يظهر مشغولاً)',b_tf:'محاكاة عطل دائرة المسار',b_tr:'إصلاح دائرة المسار',
+b_hold:'احتجاز على الرصيف',b_rel:'رفع الاحتجاز',b_dep:'إرسال إلى المستودع',b_undep:'إبقاء في الخدمة',b_flt:'محاكاة عطل القطار',b_rst:'إعادة ضبط القطار',b_pass:'إذن تجاوز إشارة الخطر',
+ack:'تأكيد',noal:'لا توجد إنذارات نشطة',sv_c:'حرج',sv_M:'رئيسي',sv_m:'ثانوي',
+al_tc:'عطل دائرة المسار {b} – تظهر مشغولة',al_sig:'عطل مصباح الإشارة {s}',al_pt:'فقدان كشف مفتاح التحويل {p}',al_tr:'عطل في القطار {t} – تم تفعيل الفرملة الطارئة',al_wait:'القطار {t} متوقف عند الإشارة {s} لأكثر من 40 ثانية',al_esa:'الإيقاف الطارئ لجميع القطارات مُفعَّل',
+lg_on:'مركز التحكم متصل · روابط التشابك والإشراف والحماية الآلية سليمة',lg_rq:'طلب المسار {r} بواسطة {by}',lg_rs:'ضُبط المسار {r} · فُتحت الإشارة {s}',lg_rr:'حُرّر المسار {r}',lg_rf:'رُفض المسار {r}: {why}',lg_rc:'أُلغي المسار {r}',lg_rcl:'إلغاء المسار {r} · قفل الاقتراب 20 ثانية',lg_pm:'كُشف مفتاح التحويل {p} على وضع {pos}',lg_arr:'وصل {t} إلى {st}',lg_dep:'غادر {t} محطة {st}',lg_rev:'غيّر {t} اتجاهه في {st} (ارتداد)',lg_atp:'تدخل الحماية الآلية للقطار {t} · طلب فرملة',lg_disp:'أُطلق {t} من المستودع',lg_stab:'دخل {t} المستودع',lg_pass:'أُذن لـ{t} بتجاوز الإشارة {s} · 25 كم/س',lg_ok:'استُعيد {x}',lg_hold:'احتُجز {t} في {st}',lg_relh:'رُفع احتجاز {t}',lg_dq:'سيتجه {t} إلى المستودع',lg_dqx:'أُبقي {t} في الخدمة',lg_rsto:'أُعيد ضبط {t} · الحماية الآلية مستعادة',lg_spad:'تجاوز {t} الإشارة {s} وهي على الخطر',lg_esa1:'فُعّل الإيقاف الطارئ لجميع القطارات',lg_esa0:'رُفع الإيقاف الطارئ',lg_used:'دخل {t} المسار {r}',
+w_conf:'يتعارض مع {r}',w_occ:'المقطع {b} مشغول',w_pf:'مفتاح التحويل {p} معطل',w_pl:'مفتاح التحويل {p} مقفل',w_busy:'المسار نشط بالفعل',w_used:'قطار على المسار',
+by_ars:'نظام ضبط المسار الآلي',by_op:'المشغّل',dep_busy:'خط المستودع مشغول',dep_none:'لا توجد قطارات في المستودع',
+ex:[['دوائر المسار','كل مقطع دائرة مسار؛ عجلات القطار توصل القضيبين فيرى نظام التشابك المقطع مشغولاً. والدائرة المعطلة تظهر مشغولة أيضاً، فالعطل دائماً في الجانب الآمن.'],['الإشارات ومؤشراتها','الإشارات الآلية تُفتح ذاتياً: أحمر إذا كان المقطع التالي مشغولاً، وأصفر إذا كانت الإشارة التالية حمراء، وأخضر فيما عدا ذلك. أما الإشارات المتحكَّم بها فتبقى حمراء حتى يُضبط مسار.'],['نظام التشابك','لا يُضبط المسار إلا إذا كانت مقاطعه خالية ومفاتيحه في الوضع الصحيح ولا يوجد مسار متعارض. وبعد ضبطه تُقفل المفاتيح حتى يعبر القطار.'],['الحماية الآلية للقطار','تحسب منحنى فرملة حتى نهاية تفويض الحركة (الإشارة الحمراء التالية أو المصدّ أو قطار أمامي) وتفرمل القطار إذا تجاوز السرعة المسموحة.'],['الإشراف وضبط المسار الآلي','نظام الإشراف الآلي يتتبع كل قطار، ونظام ضبط المسار الآلي يطلب المسارات في المحطات الطرفية: الارتداد عبر التقاطع المقصّي والحركة من المستودع وإليه.'],['الارتداد','في المركز المالي وحديقة الملك عبدالله يصل القطار إلى أي من الرصيفين عبر تقاطع مقصّي، ويغيّر السائق مقصورة القيادة أثناء التوقف، ثم يغادر على المسار المقابل.']]
+}};
+let lang='en';
+const T=(k,p)=>{let s=D[lang][k]??D.en[k]??k;if(p)for(const x in p){let v=p[x];if(typeof v==='string'&&v[0]==='@')v=T(v.slice(1));s=s.split('{'+x+'}').join(v)}return s};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- infrastructure ---------- */
+const SC=6,Y1=200,Y2=300,TL=120,BR=0.9;
+const B={};
+const blk=(id,pts,o={})=>{B[id]={id,pts,lim:80,...o}};
+blk('DL',[[70,Y2],[190,Y2]],{lim:25,zone:'dep'});
+blk('1PW',[[190,Y1],[320,Y1]],{plat:'KAFD',term:'A',lim:40,trk:1,zone:'el'});
+blk('2PW',[[190,Y2],[320,Y2]],{plat:'KAFD',term:'A',lim:40,trk:2,zone:'el'});
+blk('1W',[[320,Y1],[370,Y1]],{lim:35,trk:1,zone:'el'});blk('2W',[[320,Y2],[370,Y2]],{lim:35,trk:2,zone:'el'});
+blk('XA',[[320,Y1],[370,Y2]],{lim:35,x:1,zone:'el'});blk('XB',[[320,Y2],[370,Y1]],{lim:35,x:1,zone:'el'});
+const LN=[[370,460,'A'],[460,520,'OL','OLAYA'],[520,610,'B'],[610,670,'NM','MUSEUM'],[670,760,'C'],[760,820,'QH','HOKM'],[820,890,'D']];
+for(const [a,b,k,st] of LN)for(const t of [1,2])blk(t+k,[[a,t==1?Y1:Y2],[b,t==1?Y1:Y2]],{plat:st,lim:st?60:80,trk:t,zone:a<400?'el':'ug'});
+blk('1E',[[890,Y1],[940,Y1]],{lim:35,trk:1,zone:'el'});blk('2E',[[890,Y2],[940,Y2]],{lim:35,trk:2,zone:'el'});
+blk('YA',[[890,Y1],[940,Y2]],{lim:35,x:1,zone:'el'});blk('YB',[[890,Y2],[940,Y1]],{lim:35,x:1,zone:'el'});
+blk('1PE',[[940,Y1],[1070,Y1]],{plat:'KAP',term:'B',lim:40,trk:1,zone:'el'});blk('2PE',[[940,Y2],[1070,Y2]],{plat:'KAP',term:'B',lim:40,trk:2,zone:'el'});
+for(const b of Object.values(B)){const[[a,c],[d,e]]=b.pts;b.px=Math.hypot(d-a,e-c);b.L=b.px*SC}
+const N={};
+for(const b of Object.values(B))b.pts.forEach((p,i)=>{const k=p.join(',');(N[k]??={k,ends:[]}).ends.push({b:b.id,end:i?'B':'A'})});
+const PT={
+P101:{nodes:{'320,200':{t:'1PW',n:'1W',r:'XA'},'370,300':{t:'2A',n:'2W',r:'XA'}},zone:['XA','1W','2W'],lx:345,ly:160},
+P102:{nodes:{'320,300':{t:'2PW',n:'2W',r:'XB'},'370,200':{t:'1A',n:'1W',r:'XB'}},zone:['XB','1W','2W'],lx:345,ly:346},
+P201:{nodes:{'890,200':{t:'1D',n:'1E',r:'YA'},'940,300':{t:'2PE',n:'2E',r:'YA'}},zone:['YA','1E','2E'],lx:915,ly:160},
+P202:{nodes:{'890,300':{t:'2D',n:'2E',r:'YB'},'940,200':{t:'1PE',n:'1E',r:'YB'}},zone:['YB','1E','2E'],lx:915,ly:346}};
+for(const id in PT){Object.assign(PT[id],{id,pos:'N',mv:0,to:null,fail:false});for(const k in PT[id].nodes)N[k].pt=id}
+const S={};
+const sig=(id,b,end,c)=>{S[id]={id,blk:b,end,c:!!c,fail:false}};
+[['S103','1A'],['S105','1OL'],['S107','1B'],['S109','1NM'],['S111','1C'],['S113','1QH']].forEach(([i,b])=>sig(i,b,'B'));
+[['S212','2D'],['S210','2QH'],['S208','2C'],['S206','2NM'],['S204','2B'],['S202','2OL']].forEach(([i,b])=>sig(i,b,'A'));
+sig('S120','1D','B',1);sig('S131','1PE','A',1);sig('S132','2PE','A',1);sig('S220','2A','A',1);sig('S231','1PW','B',1);sig('S232','2PW','B',1);sig('S240','2PW','A',1);sig('S250','DL','B',1);
+const SA={};for(const s of Object.values(S))SA[s.blk+s.end]=s;
+const sigAt=(b,e)=>SA[b+e];
+const R=[['S120','1PE',{P201:'N',P202:'N'},['1E']],['S120','2PE',{P201:'R'},['YA']],['S131','2D',{P202:'R'},['YB']],['S132','2D',{P201:'N',P202:'N'},['2E']],
+['S220','1PW',{P101:'R'},['XA']],['S220','2PW',{P101:'N',P102:'N'},['2W']],['S231','1A',{P101:'N',P102:'N'},['1W']],['S232','1A',{P102:'R'},['XB']],['S240','DL',{},[]],['S250','2PW',{},[]]]
+.map(([s,d,req,blocks])=>({id:s+'→'+d,sig:s,dest:d,req,blocks,st:'free',tm:0,train:null}));
+const DIAM=[['XA','XB'],['YA','YB']];
+
+function nav(bid,end,ov){const b=B[bid],p=end==='A'?b.pts[0]:b.pts[1],k=p.join(','),n=N[k];const o=n.ends.filter(e=>e.b!==bid);if(!o.length)return null;let to=o[0].b;
+ if(n.pt){const P=PT[n.pt],d=P.nodes[k];if(!ov&&(P.mv>0||P.fail))return null;const pos=ov?(ov[n.pt]||P.pos):P.pos;
+  if(bid===d.t)to=pos==='N'?d.n:d.r;else if(bid===d.n)to=pos==='N'?d.t:null;else to=pos==='R'?d.t:null;if(!to)return null}
+ const e=n.ends.find(e=>e.b===to);return{blk:to,exit:e.end==='A'?'B':'A'}}
+for(const r of R){let c={blk:S[r.sig].blk,exit:S[r.sig].end};for(let i=0;i<6;i++){c=nav(c.blk,c.exit,r.req);if(c.blk===r.dest){r.dexit=c.exit;break}}}
+
+/* ---------- state ---------- */
+let trains=[],depot=['T05','T06'],alarms=[],logs=[],sel=null,simT=0,speed=1,paused=false,ars=true,esa=false,atpN=0,occ={},AC={},lastAlt={S220:0,S120:0};
+const mk=(id,b,exit,s,v)=>({id,blk:b,exit,s,v,state:'run',dwell:0,hold:false,toDepot:false,served:null,tail:null,pass:null,caution:0,wait:0,atp:false,ma:0,vt:0});
+trains=[mk('T01','1OL','B',40,14),mk('T02','1C','B',200,21),mk('T03','2D','A',120,20),mk('T04','2B','A',150,21)];
+const fmt=t=>{t=Math.floor(t+6*3600)%86400;return[t/3600|0,(t/60|0)%60,t%60].map(x=>String(x).padStart(2,'0')).join(':')};
+function log(k,p,c=''){logs.unshift({t:simT,k,p,c});if(logs.length>150)logs.pop();dirty=true}
+function raise(key,sev,k,p){if(alarms.find(a=>a.key===key))return;alarms.push({key,sev,k,p,t:simT,ack:false});log(k,p,sev==='m'?'w':'e')}
+function clearA(key){const i=alarms.findIndex(a=>a.key===key);if(i>=0)alarms.splice(i,1)}
+const occd=b=>!!occ[b]||B[b].fail;
+function calcOcc(){occ={};for(const t of trains){occ[t.blk]=t.id;if(t.tail)occ[t.tail]=t.id}}
+const red=a=>a==='R'||a==='X';
+const active=r=>r.st!=='free';
+function ptOK(p,pos){const P=PT[p];return P.pos===pos&&!P.mv&&!P.fail}
+function routeClear(r){return r.blocks.concat(r.dest).every(b=>!occd(b))&&Object.entries(r.req).every(([p,v])=>ptOK(p,v))}
+function aspect(id,d=0){if(AC[id])return AC[id];const s=S[id];let a='R';
+ if(s.fail)a='X';else if(d>10)a='R';else if(s.c){const r=R.find(r=>r.sig===id&&r.st==='set');if(r&&routeClear(r)){const ns=sigAt(r.dest,r.dexit);a=!ns?'Y':red(aspect(ns.id,d+1))?'Y':'G'}}
+ else{let c={blk:s.blk,exit:s.end};for(let i=0;i<6;i++){const nx=nav(c.blk,c.exit);if(!nx||occd(nx.blk))break;const ns=sigAt(nx.blk,nx.exit);if(ns){a=red(aspect(ns.id,d+1))?'Y':'G';break}c=nx}}
+ return AC[id]=a}
+function ptLock(p){if(R.some(r=>active(r)&&r.req[p]))return'lr';if(PT[p].zone.some(b=>occ[b]))return'lt';return null}
+function conflict(r,q){if(r.sig===q.sig)return true;const a=r.blocks.concat(r.dest),b=q.blocks.concat(q.dest);if(a.some(x=>b.includes(x)))return true;
+ for(const p in r.req)if(q.req[p]&&q.req[p]!==r.req[p])return true;
+ for(const [x,y] of DIAM)if((r.blocks.includes(x)&&q.blocks.includes(y))||(r.blocks.includes(y)&&q.blocks.includes(x)))return true;
+ if(r.dest===S[q.sig].blk&&q.dest===S[r.sig].blk)return true;return false}
+function why(r){if(r.st!=='free')return T('w_busy');for(const q of R)if(q!==r&&active(q)&&conflict(r,q))return T('w_conf',{r:q.id});
+ for(const b of r.blocks.concat(r.dest))if(occd(b))return T('w_occ',{b});
+ for(const p in r.req){const P=PT[p];if(P.fail)return T('w_pf',{p});const cur=P.mv?P.to:P.pos;if(cur!==r.req[p]&&ptLock(p))return T('w_pl',{p})}return null}
+function setRoute(r,by){const w=why(r);if(w){if(by==='by_op')log('lg_rf',{r:r.id,why:w},'w');return false}
+ r.st='setting';r.tm=0;log('lg_rq',{r:r.id,by:'@'+by});for(const p in r.req){const P=PT[p];if(P.pos!==r.req[p]&&!P.mv){P.mv=3;P.to=r.req[p];P.pos=null}}return true}
+function approaching(s){return trains.find(t=>(t.blk===s.blk&&t.exit===s.end)||(()=>{const n=nav(t.blk,t.exit);return n&&n.blk===s.blk&&n.exit===s.end})())}
+function cancelRoute(r){if(r.st==='setting'){r.st='free';log('lg_rc',{r:r.id});return}
+ if(r.st==='set'){const a=approaching(S[r.sig]);if(a&&!red(aspect(r.sig))){r.st='cancel';r.tm=20;log('lg_rcl',{r:r.id},'w')}else{r.st='free';log('lg_rc',{r:r.id})}}}
+function throwPt(p,pos){const P=PT[p];if(P.fail||P.mv||P.pos===pos||ptLock(p))return;P.mv=3;P.to=pos;P.pos=null}
+
+/* ---------- ATP / train dynamics ---------- */
+function auth(t){const b=B[t.blk];let acc=b.L-t.s,blkId=t.blk,ex=t.exit,eoa=Infinity,stop=Infinity,vmax=b.lim/3.6;
+ if(b.plat&&t.served!==t.blk){const d=b.L/2-t.s;if(d>-2)stop=Math.max(d,0)}
+ const lims=[];
+ for(let i=0;i<9;i++){const s=sigAt(blkId,ex);if(s&&red(aspect(s.id))&&t.pass!==s.id){eoa=acc;break}
+  const nx=nav(blkId,ex);if(!nx){eoa=acc;break}
+  if(occ[nx.blk]&&occ[nx.blk]!==t.id){eoa=acc;break}
+  const nb=B[nx.blk];lims.push([acc,nb.lim/3.6]);
+  if(stop===Infinity&&nb.plat&&t.served!==nx.blk)stop=acc+nb.L/2;
+  acc+=nb.L;blkId=nx.blk;ex=nx.exit;if(acc>1600)break}
+ const dE=eoa-8;let d=Math.min(dE,stop);let v=vmax;
+ for(const [dd,vl] of lims)v=Math.min(v,Math.sqrt(vl*vl+2*BR*Math.max(0,dd)));
+ v=Math.min(v,Math.sqrt(2*BR*Math.max(0,d)));if(d>0.4)v=Math.max(v,Math.min(0.7,d));else v=0;
+ if(t.caution)v=Math.min(v,25/3.6);
+ return{v,d,dE,stop,eoa}}
+function stepTrain(t,dt){const b=B[t.blk];
+ if(t.state==='dwell'){t.v=0;if(!t.hold&&!esa)t.dwell-=dt;
+  if(t.dwell<=0){t.served=t.blk;const st=b.plat;
+   if(b.term&&t.exit===b.term&&!(t.toDepot&&t.blk==='2PW')){t.exit=t.exit==='A'?'B':'A';t.s=b.L-t.s;t.tail=null;log('lg_rev',{t:t.id,st:'@st_'+st})}
+   t.state='run';log('lg_dep',{t:t.id,st:'@st_'+st})}return}
+ if(t.state==='fault'){t.v=Math.max(0,t.v-1.3*dt);t.s=Math.min(b.L,t.s+t.v*dt);return}
+ const A=auth(t);let vt=esa?0:A.v;t.vt=vt;t.ma=A.eoa;
+ if(t.v>vt){const over=t.v-vt;const dec=esa?1.3:over>1.4?1.3:1.0;t.v=Math.max(vt,t.v-dec*dt);if(over>1.4&&!esa&&!t.atp){t.atp=true;atpN++;log('lg_atp',{t:t.id},'w')}}
+ else{t.v=Math.min(vt,t.v+1.0*dt);if(t.v>=vt-.2)t.atp=false}
+ let ds=t.v*dt;if(A.d>=0)ds=Math.min(ds,Math.max(0,A.d));t.s+=ds;
+ if(A.stop<=A.dE&&A.stop-ds<0.6&&t.v<0.8&&!esa){t.v=0;t.s+=Math.max(0,A.stop-ds);t.state='dwell';t.dwell=b.term||B[t.blk].term?30:20;
+  const nb=B[t.blk];log('lg_arr',{t:t.id,st:'@st_'+nb.plat},'g');if(t.hold)log('lg_hold',{t:t.id,st:'@st_'+nb.plat})}
+ while(t.s>=B[t.blk].L){const cb=B[t.blk],nx=nav(t.blk,t.exit);if(!nx){t.s=cb.L;t.v=0;break}
+  const s=sigAt(t.blk,t.exit);if(s&&t.pass===s.id){t.pass=null;t.caution=2}else{if(s&&red(aspect(s.id)))raise('spad:'+t.id,'c','lg_spad',{t:t.id,s:s.id});if(t.caution)t.caution--}
+  t.s-=cb.L;t.tail=t.blk;t.blk=nx.blk;t.exit=nx.exit}
+ if(t.tail&&t.s>TL)t.tail=null;
+ if(t.v<0.05&&A.dE<14&&t.state==='run'){t.wait+=dt;const s=sigAt(t.blk,t.exit);if(t.wait>40&&s)raise('wait:'+t.id,'m','al_wait',{t:t.id,s:s.id})}else{t.wait=0;clearA('wait:'+t.id)}
+ if(t.blk==='DL'&&t.exit==='A'&&t.v===0&&B.DL.L-t.s<16){trains=trains.filter(x=>x!==t);depot.push(t.id);if(sel&&sel.k==='t'&&sel.id===t.id)sel=null;log('lg_stab',{t:t.id},'g')}}
+function stepPts(dt){for(const id in PT){const P=PT[id];if(P.mv>0&&!P.fail){P.mv-=dt;if(P.mv<=0){P.mv=0;P.pos=P.to;log('lg_pm',{p:id,pos:'@p_'+P.to})}}}}
+function stepRoutes(dt){for(const r of R){const s=S[r.sig];
+ if(r.st==='setting'){r.tm+=dt;for(const p in r.req){const P=PT[p];if(P.pos!==r.req[p]&&!P.mv&&!P.fail){P.mv=3;P.to=r.req[p];P.pos=null}}
+  if(Object.entries(r.req).every(([p,v])=>ptOK(p,v))){r.st='set';log('lg_rs',{r:r.id,s:r.sig},'g')}
+  else if(r.tm>10){const fp=Object.keys(r.req).find(p=>PT[p].fail);r.st='free';log('lg_rf',{r:r.id,why:fp?T('w_pf',{p:fp}):'timeout'},'e')}}
+ else if(r.st==='cancel'){r.tm-=dt;if(r.tm<=0){r.st='free';log('lg_rc',{r:r.id})}}
+ else if(r.st==='set'){const first=r.blocks[0]||r.dest;const t=trains.find(t=>t.blk===first&&t.tail===s.blk);if(t){r.st='used';r.train=t.id;log('lg_used',{t:t.id,r:r.id})}}
+ else if(r.st==='used'){const t=trains.find(x=>x.id===r.train);const busy=r.blocks.some(b=>occd(b))||(t&&(t.blk===s.blk||t.tail===s.blk));if(!busy){r.st='free';r.train=null;log('lg_rr',{r:r.id})}}}}
+function runARS(){if(!ars)return;for(const s of Object.values(S)){if(!s.c)continue;if(R.some(r=>r.sig===s.id&&(r.st==='setting'||r.st==='set'||r.st==='cancel')))continue;
+ const b=B[s.blk];let t=approaching(s);
+ if(b.plat){t=trains.find(x=>x.blk===s.blk&&x.state!=='fault'&&(x.exit===s.end||(x.state==='dwell'&&b.term&&x.exit===b.term&&!(x.toDepot&&x.blk==='2PW'))));if(!t)continue;if(!((t.state==='dwell'&&t.dwell<8&&!t.hold)||(t.served===s.blk&&t.state==='run'&&t.exit===s.end)))continue}
+ if(!t||t.state==='fault')continue;
+ let opts=R.filter(r=>r.sig===s.id);
+ if(s.id==='S240'&&!t.toDepot)continue;
+ if(s.id==='S220'&&t.toDepot)opts=opts.filter(r=>r.dest==='2PW');
+ if(lastAlt[s.id]!=null&&opts.length>1&&lastAlt[s.id])opts=[opts[1],opts[0]];
+ for(const r of opts)if(!why(r)){if(setRoute(r,'by_ars')){if(opts.length>1)lastAlt[s.id]=lastAlt[s.id]?0:1}break}}}
+function monitor(){for(const b of Object.values(B))b.fail?raise('tc:'+b.id,'M','al_tc',{b:b.id}):clearA('tc:'+b.id);
+ for(const s of Object.values(S))s.fail?raise('sg:'+s.id,'M','al_sig',{s:s.id}):clearA('sg:'+s.id);
+ for(const p in PT)PT[p].fail?raise('pt:'+p,'M','al_pt',{p}):clearA('pt:'+p);
+ for(const t of trains)t.state==='fault'?raise('tr:'+t.id,'c','al_tr',{t:t.id}):clearA('tr:'+t.id);
+ esa?raise('esa','c','al_esa',{}):clearA('esa');
+ alarms=alarms.filter(a=>!a.key.startsWith('spad:')||!a.ack||simT-a.t<60);
+ for(const a of alarms)if(a.key.startsWith('wait:')||a.key.startsWith('tr:')){const t=trains.find(x=>'wait:'+x.id===a.key||'tr:'+x.id===a.key);if(!t)clearA(a.key)}}
+let arsT=0,monT=0;
+function step(dt){simT+=dt;AC={};calcOcc();stepPts(dt);stepRoutes(dt);AC={};
+ for(const t of [...trains]){stepTrain(t,dt);calcOcc();AC={}}
+ arsT+=dt;if(arsT>=.5){arsT=0;runARS()}monT+=dt;if(monT>=1){monT=0;monitor()}}
+
+/* ---------- drawing ---------- */
+const sch=document.getElementById('sch'),prof=document.getElementById('prof');
+const SX={KAFD:245,OLAYA:490,MUSEUM:640,HOKM:790,KAP:1005};
+const PR={KAFD:[200,290],OLAYA:[465,515],MUSEUM:[615,665],HOKM:[765,815],KAP:[960,1050]};
+function sigPos(s){const b=B[s.blk],p=s.end==='A'?b.pts[0]:b.pts[1],dx=s.end==='A'?7:-7;const top=b.pts[0][1]===Y1;const up=s.end==='B';const y=top?(up?Y1-18:Y1+18):(up?Y2-18:Y2+18);return[p[0]+dx,y,p[1]]}
+let refs={};
+function buildSch(){let h=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#ff8a5c" opacity=".7"/></pattern>
+<filter id="glow"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
+<g opacity=".5"><path d="M150 52 C270 18 430 36 570 28 C730 18 880 46 985 86 C1070 126 1080 226 1040 300 C1000 372 866 392 704 386 C540 380 380 396 248 372 C146 352 84 292 96 204 C102 140 104 86 150 52Z" fill="#0e2836" stroke="#1c4152" stroke-width="1.2"/>
+<path d="M120 30 C190 110 140 200 196 262 C236 316 204 372 254 400" fill="none" stroke="#1f4b5a" stroke-width="3" stroke-dasharray="2 6"/>
+<ellipse cx="600" cy="230" rx="330" ry="150" fill="none" stroke="#173748" stroke-dasharray="10 8"/><ellipse cx="600" cy="230" rx="430" ry="190" fill="none" stroke="#152f3e" stroke-dasharray="4 10"/>
+<text x="1072" y="384" text-anchor="end" fill="#3d6a7c" font-size="11">${esc(T('map'))}</text></g>
+<rect x="402" y="168" width="456" height="164" rx="14" fill="#04090d" opacity=".55" stroke="#1f3a4a" stroke-dasharray="6 5"/>
+<text x="630" y="${Y2+46}" text-anchor="middle" fill="#5d8494" font-size="12">${esc(T('zl_ug'))}</text>
+<g stroke="#5a4a2e" stroke-width="1" stroke-dasharray="3 5" fill="none"><path d="M120 176 H400 M120 324 H400 M860 176 H1086 M860 324 H1086"/></g>
+<text x="160" y="${Y2+46}" fill="#8a7550" font-size="12">${esc(T('zl_el'))}</text><text x="1080" y="${Y2+46}" text-anchor="end" fill="#8a7550" font-size="12">${esc(T('zl_el'))}</text>
+${[400,860].map(x=>`<path d="M${x} 168 v164" stroke="#c9a24a" stroke-width="2" opacity=".6"/><text x="${x}" y="164" text-anchor="middle" fill="#8a7550" font-size="10">${esc(T('portal'))}</text>`).join('')}
+<g transform="translate(605 34)"><rect x="-14" y="-12" width="28" height="22" rx="3" fill="#0f2633" stroke="#c9a24a"/><path d="M-9 -4h18M-9 2h18" stroke="#2ec4b6"/><text x="20" y="4" fill="#d8b27a" font-size="12">${esc(T('occc'))}</text><path d="M0 10 V58" stroke="#2ec4b6" stroke-dasharray="2 4" opacity=".5"/></g>
+<rect x="8" y="258" width="56" height="84" rx="7" fill="#0d1d27" stroke="#c9a24a" stroke-opacity=".6"/><text x="36" y="252" text-anchor="middle" fill="#d8b27a" font-size="12">${esc(T('depot'))}</text><g id="depS"></g>`;
+ for(const st in PR){const[a,b]=PR[st];h+=`<rect x="${a}" y="${Y1+10}" width="${b-a}" height="${Y2-Y1-20}" rx="4" fill="#c9a24a" fill-opacity=".09" stroke="#c9a24a" stroke-opacity=".45"/>
+ <text x="${(a+b)/2}" y="${Y1-44}" text-anchor="middle" fill="#fff" font-size="14" font-family="Readex Pro,IBM Plex Sans Arabic">${esc(T('st_'+st))}</text>
+ <text x="${(a+b)/2}" y="${Y1+30}" text-anchor="middle" fill="#8a7550" font-size="10">${esc(T('pf'))} 1</text><text x="${(a+b)/2}" y="${Y2-22}" text-anchor="middle" fill="#8a7550" font-size="10">${esc(T('pf'))} 2</text>`}
+ h+=`<text x="60" y="${Y1+4}" fill="#5d8494" font-size="11" text-anchor="end">${esc(T('trk'))} 1 →</text><text x="1092" y="${Y2+20}" fill="#5d8494" font-size="11" text-anchor="end">← ${esc(T('trk'))} 2</text>`;
+ h+=`<path d="M190 ${Y1-9}v18M1070 ${Y1-9}v18M1070 ${Y2-9}v18" stroke="#c9a24a" stroke-width="3"/>`;
+ for(const b of Object.values(B)){const[[x1,y1],[x2,y2]]=b.pts;h+=`<line id="b-${b.id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="5" stroke-linecap="butt"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="hit" data-k="b:${b.id}"/>`;
+  if(!b.plat&&!b.x&&b.id!=='DL')h+=`<text x="${(x1+x2)/2}" y="${y1===Y1?y1+14:y1-7}" text-anchor="middle" fill="#3e5d6c" font-size="9">${b.id}</text>`}
+ for(const k in N){const n=N[k];if(n.ends.length===2&&!n.pt){const[x,y]=k.split(',');h+=`<path d="M${x} ${+y-5}v10" stroke="#071018" stroke-width="2"/>`}}
+ for(const s of Object.values(S)){const[x,y,ty]=sigPos(s);h+=`<g data-k="s:${s.id}" id="sg-${s.id}"><line x1="${x}" y1="${ty}" x2="${x}" y2="${y}" stroke="#5d7684" stroke-width="1.5"/>${s.c?`<circle cx="${x}" cy="${y}" r="8.5" fill="none" stroke="#d8b27a" stroke-width="1.4"/>`:''}<circle class="hd" cx="${x}" cy="${y}" r="5.5"/><circle cx="${x}" cy="${y}" r="12" fill="transparent"/><text x="${x+(s.end==='B'?-12:12)}" y="${y+4}" text-anchor="${s.end==='B'?'end':'start'}" fill="#9fb5c1" font-size="10">${s.id}</text></g>`}
+ for(const id in PT){const P=PT[id];h+=`<g data-k="p:${id}" id="pt-${id}"><rect x="${P.lx-30}" y="${P.ly-11}" width="60" height="20" rx="5" fill="#0f1f2b" stroke="#2a4556"/><text x="${P.lx}" y="${P.ly+3}" text-anchor="middle" font-size="11" fill="#cfe"></text></g>`}
+ h+=`<g id="trG"></g>`;sch.innerHTML=h;refs={trains:{}};}
+function buildProf(){const gy=100;let h=`<defs><linearGradient id="pd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2140"/><stop offset="1" stop-color="#0c1620"/></linearGradient></defs>
+<rect width="1100" height="180" fill="url(#pd)"/>
+<path d="M0 ${gy} C60 82 120 92 170 ${gy} L1100 ${gy} V0 H0Z" fill="none"/>
+<path d="M0 ${gy-6} C80 78 140 86 200 ${gy-2} L0 ${gy}Z M1040 ${gy} C1060 84 1080 80 1100 86 V${gy}Z" fill="#6b4a32" opacity=".8"/>
+<g fill="#1a1a30">${[[170,40,16],[192,22,14],[212,52,18],[236,30,12],[256,46,20],[282,26,14],[300,58,16]].map(([x,h,w])=>`<rect x="${x}" y="${gy-h}" width="${w}" height="${h}"/>`).join('')}
+<path d="M226 ${gy} L229 ${gy-64} L236 ${gy-72} L243 ${gy-64} L246 ${gy}Z"/>
+<path d="M470 ${gy} L474 ${gy-60} Q484 ${gy-86} 494 ${gy-60} L498 ${gy}Z M479 ${gy-60} Q484 ${gy-74} 489 ${gy-60} L488 ${gy-55} Q484 ${gy-64} 480 ${gy-55}Z" fill-rule="evenodd"/>
+<path d="M528 ${gy} L531 ${gy-50} L537 ${gy-66} L543 ${gy-50} L546 ${gy}Z"/><rect x="430" y="${gy-30}" width="18" height="30"/><rect x="552" y="${gy-24}" width="20" height="24"/>
+<rect x="612" y="${gy-14}" width="58" height="14"/><path d="M612 ${gy-14} l6 -6 h46 l6 6z"/>
+<path d="M760 ${gy} V${gy-16} ${Array.from({length:8},(_,i)=>`l3.5 -5 l3.5 5`).join(' ')} V${gy}Z"/><rect x="770" y="${gy-28}" width="9" height="28"/><rect x="798" y="${gy-26}" width="9" height="26"/></g>
+<circle cx="537" cy="${gy-56}" r="3.5" fill="#f4c46d"/>
+<g fill="#2c5a3e">${[975,992,1012,1030].map(x=>`<rect x="${x}" y="${gy-18}" width="2" height="18" fill="#3b2c22"/><path d="M${x+1} ${gy-20} l-8 4 l8 -2 l8 2z M${x+1} ${gy-20} l-6 -4 l6 3 l6 -3z"/>`).join('')}</g>
+<rect x="0" y="${gy}" width="1100" height="80" fill="#2a1f1a" opacity=".55"/>
+<path d="M380 70 H120 M880 70 H1086" stroke="#7d6a4a" stroke-width="4"/>
+<path d="${(()=>{let s='M60 70';for(let x=60;x<=1086;x+=4)s+=' L'+x+' '+py(x).toFixed(1);return s})()}" stroke="#2ec4b6" stroke-width="2" fill="none" opacity=".85"/>
+<rect x="420" y="118" width="420" height="26" rx="13" fill="#04090d" stroke="#1f3a4a"/>
+${[130,170,210,250,290,330,350,900,940,980,1020,1060].map(x=>`<rect x="${x-2}" y="72" width="4" height="${gy-72}" fill="#4a3d2e"/>`).join('')}
+${Object.keys(SX).map(st=>{const x=SX[st],y=py(x);return`<rect x="${x-24}" y="${y-12}" width="48" height="16" rx="3" fill="#c9a24a" fill-opacity=".18" stroke="#c9a24a" stroke-opacity=".6"/><text x="${x}" y="170" text-anchor="middle" fill="#d8b27a" font-size="11">${esc(T('st_'+st))}</text>`}).join('')}
+<g id="prT"></g>`;prof.innerHTML=h}
+function py(x){if(x<380)return 70;if(x<430)return 70+(x-380)/50*60;if(x<=830)return 130;if(x<880)return 130-(x-830)/50*60;return 70}
+const AC_COL={G:'#35d07f',Y:'#ffc53d',R:'#ff5157',X:'#2a3640'};
+function tColor(t){return t.state==='fault'?'#ff5157':esa?'#ff5157':t.state==='dwell'?(t.hold?'#9d8cff':'#c9a24a'):t.caution?'#ffc53d':t.wait>2?'#ff8a5c':'#2ec4b6'}
+function tState(t){if(t.state==='fault')return['fault',T('s_fault')];if(esa&&t.v>0)return['fault',T('s_esa')];if(t.state==='dwell')return t.hold?['hold',T('s_hold')]:['dwell',T('s_dwell')];if(t.caution)return['caution',T('s_caution')];if(t.wait>2)return['wait',T('s_wait')];return['run',T('s_run')]}
+function tPos(t){const b=B[t.blk];const dA=(t.exit==='B'?t.s:b.L-t.s)/SC;const[[x1,y1],[x2,y2]]=b.pts;const f=Math.min(1,Math.max(0,dA/b.px));let ang=Math.atan2(y2-y1,x2-x1)*180/Math.PI;if(t.exit==='A')ang+=180;return[x1+(x2-x1)*f,y1+(y2-y1)*f,ang]}
+function rtState(b){const r=R.find(r=>(r.st==='set'||r.st==='setting'||r.st==='used'||r.st==='cancel')&&(r.blocks.includes(b)||r.dest===b));return r}
+function drawFrame(){calcOcc();AC={};
+ for(const b of Object.values(B)){const el=document.getElementById('b-'+b.id);let c='#3b5260',op=1,da='';
+  if(b.x){const p=b.id==='XA'?'P101':b.id==='XB'?'P102':b.id==='YA'?'P201':'P202';if(PT[p].pos!=='R')op=.28}
+  if(b.id==='1W'||b.id==='2W'){if(PT.P101.pos!=='N'||PT.P102.pos!=='N')op=.35}
+  if(b.id==='1E'||b.id==='2E'){if(PT.P201.pos!=='N'||PT.P202.pos!=='N')op=.35}
+  const r=rtState(b.id);if(r){c='#2ec4b6';op=1}
+  if(occ[b.id]){c='#ff5157';op=1}
+  if(b.fail){c='url(#hatch)';op=1;da=''}
+  el.setAttribute('stroke',c);el.setAttribute('opacity',op);el.toggleAttribute('stroke-dasharray',false);
+  el.classList.toggle('sel',sel&&sel.k==='b'&&sel.id===b.id)}
+ for(const s of Object.values(S)){const g=document.getElementById('sg-'+s.id);const a=aspect(s.id);const hd=g.querySelector('.hd');hd.setAttribute('fill',AC_COL[a]);hd.setAttribute('stroke',a==='X'?'#ff5157':'none');g.classList.toggle('blink',a==='X');g.classList.toggle('sel',sel&&sel.k==='s'&&sel.id===s.id)}
+ for(const id in PT){const P=PT[id],g=document.getElementById('pt-'+id),tx=g.querySelector('text'),rc=g.querySelector('rect');tx.textContent=id+' '+(P.mv?'⇄':P.fail?'✕':P.pos);
+  rc.setAttribute('stroke',P.fail?'#ff5157':P.mv?'#ffc53d':ptLock(id)?'#2ec4b6':'#2a4556');g.classList.toggle('blink',!!(P.mv||P.fail));g.classList.toggle('sel',sel&&sel.k==='p'&&sel.id===id)}
+ const tg=document.getElementById('trG'),pg=document.getElementById('prT');const ids=new Set(trains.map(t=>t.id));
+ for(const id in refs.trains)if(!ids.has(id)){refs.trains[id].a.remove();refs.trains[id].b.remove();delete refs.trains[id]}
+ for(const t of trains){let r=refs.trains[t.id];if(!r){const ns='http://www.w3.org/2000/svg';const a=document.createElementNS(ns,'g');a.setAttribute('data-k','t:'+t.id);a.innerHTML=`<g class="bd"><rect x="-15" y="-7" width="30" height="14" rx="4"/><path d="M15 -5 L20 0 L15 5Z"/></g><text y="3.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="#041014">${t.id}</text>`;tg.appendChild(a);
+   const b=document.createElementNS(ns,'g');b.innerHTML=`<rect x="-11" y="-5" width="22" height="9" rx="3"/><text y="-9" text-anchor="middle" font-size="9" fill="#cfe">${t.id}</text>`;pg.appendChild(b);r=refs.trains[t.id]={a,b}}
+  const[x,y,ang]=tPos(t),col=tColor(t);r.a.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);const bd=r.a.querySelector('.bd');bd.setAttribute('transform',`rotate(${ang.toFixed(1)})`);bd.setAttribute('fill',col);
+  r.a.classList.toggle('sel',sel&&sel.k==='t'&&sel.id===t.id);r.a.classList.toggle('blink',t.state==='fault');
+  const off=B[t.blk].trk===2||t.exit==='A'?4:-4;r.b.setAttribute('transform',`translate(${x.toFixed(1)} ${(py(x)+off-2).toFixed(1)})`);r.b.querySelector('rect').setAttribute('fill',col)}
+ const ds=document.getElementById('depS');ds.innerHTML=depot.slice(0,4).map((id,i)=>`<rect x="14" y="${266+i*18}" width="44" height="13" rx="3" fill="#2b3d47" stroke="#5d7684"/><text x="36" y="${276+i*18}" text-anchor="middle" font-size="9.5" fill="#cfe">${id}</text>`).join('')}
+
+/* ---------- panels ---------- */
+const $=id=>document.getElementById(id);
+const setH=(el,h)=>{if(el._h!==h){el.innerHTML=h;el._h=h}};
+function bName(id){const b=B[id];if(!b)return id;if(b.plat)return`${T('st_'+b.plat)} · ${T('pf')} ${b.trk}`;if(b.x)return`${T('xo')} ${id}`;if(id==='DL')return T('dlead');return`${T('trk')} ${b.trk} · ${id}`}
+function bShort(id){const b=B[id];if(b&&b.plat)return`${T('st_'+b.plat)} · ${T('pfS')}${b.trk}`;return bName(id)}
+function nextStop(t){let c={blk:t.blk,exit:t.exit};if(B[t.blk].plat&&t.served!==t.blk&&t.state!=='dwell')return B[t.blk].plat;for(let i=0;i<12;i++){const n=nav(c.blk,c.exit);if(!n){const b=B[c.blk];if(b.term&&c.exit===b.term){/* turnback */ }break}if(B[n.blk].plat&&n.blk!==t.blk)return B[n.blk].plat;c=n}return null}
+const kmh=v=>Math.round(v*3.6);
+function panels(){AC={};calcOcc();
+ $('clock').textContent=fmt(simT);
+ const rs=R.filter(r=>r.st==='set'||r.st==='used').length;const al=alarms.length;
+ setH($('kpis'),[[trains.length,'k_svc'],[depot.length,'k_dep'],[rs,'k_rt'],[al,'k_al',al?'al':''],[atpN,'k_atp']].map(([v,k,c])=>`<div class="kpi ${c||''}"><b>${v}</b><span>${esc(T(k))}</span></div>`).join(''));
+ setH($('trCnt'),String(trains.length));
+ setH($('trT'),`<thead><tr><th>${T('th_tr')}</th><th>${T('th_loc')}</th><th style="text-align:end">${T('th_spd')}</th><th>${T('th_st')}</th></tr></thead><tbody>`+trains.map(t=>{const[c,l]=tState(t);const nx=nextStop(t);return`<tr class="click ${sel&&sel.k==='t'&&sel.id===t.id?'selr':''}" data-k="t:${t.id}"><td class="mono">${t.id}${t.toDepot?`<br><span class="c-mut">${esc(T('s_dep'))}</span>`:''}</td><td>${esc(bShort(t.blk))}<br><span class="c-mut" style="font-size:12.5px">${esc(T('th_nx'))}: ${nx?esc(T('st_'+nx)):'–'}</span></td><td class="n">${kmh(t.v)}</td><td><span class="pill c-${c}">${esc(l)}</span></td></tr>`}).join('')+'</tbody>');
+ const sv={c:0,M:1,m:2};const als=[...alarms].sort((a,b)=>sv[a.sev]-sv[b.sev]||b.t-a.t);
+ setH($('alCnt'),String(als.length));
+ setH($('alL'),als.length?als.map(a=>`<div class="al ${a.sev} ${a.ack?'':'un'}"><span class="sv">${T('sv_'+a.sev)}</span><div>${esc(T(a.k,a.p))}<small>${fmt(a.t)}</small></div>${a.ack?'<span class="c-mut">✓</span>':`<button class="btn" data-a="ack:${a.key}">${T('ack')}</button>`}</div>`).join(''):`<p class="tip">${T('noal')}</p>`);
+ setH($('rtT'),`<thead><tr><th>${T('th_rt')}</th><th>${T('th_to')}</th><th>${T('th_st')}</th></tr></thead><tbody>`+R.map(r=>{const c={free:'c-mut',setting:'c-caution',set:'c-run',used:'c-dwell',cancel:'c-wait'}[r.st];return`<tr class="click" data-k="s:${r.sig}"><td class="mono">${r.id}</td><td>${esc(bName(r.dest))}</td><td><span class="pill ${c}">${T('r_'+r.st)}${r.st==='cancel'?' '+Math.ceil(r.tm)+'s':''}</span></td></tr>`}).join('')+'</tbody>');
+ setH($('sigC'),Object.values(S).map(s=>{const a=aspect(s.id);return`<span class="chip" data-k="s:${s.id}" title="${esc(T('a_'+a))}"><i style="background:${AC_COL[a]};${a==='X'?'outline:1px solid #ff5157':''}"></i>${s.id}${s.c?'◎':''}</span>`}).join(''));
+ setH($('occC'),Object.values(B).map(b=>`<span class="chip ${b.fail?'fl':occ[b.id]?'occ':rtState(b.id)?'rt':''}" data-k="b:${b.id}">${b.id}${occ[b.id]?' · '+occ[b.id]:''}</span>`).join(''));
+ setH($('ptC'),Object.values(PT).map(P=>`<span class="chip ${P.fail?'fl':''}" data-k="p:${P.id}">${P.id} · ${P.mv?T('p_mv'):P.fail?'✕':T('p_'+P.pos)}${ptLock(P.id)?' 🔒':''}</span>`).join(''));
+ setH($('logL'),logs.slice(0,80).map(l=>`<div class="${l.c}"><time>${fmt(l.t)}</time><span>${esc(T(l.k,l.p))}</span></div>`).join(''));
+ $('pauseB').textContent=paused?T('run'):T('pause');$('arsB').classList.toggle('on',ars);$('esaB').classList.toggle('on',esa);$('esaB').textContent=esa?T('esaOff'):T('esa');
+ inspector()}
+function kv(rows){return`<dl class="kv">${rows.map(([k,v])=>`<dt>${esc(T(k))}</dt><dd>${v}</dd>`).join('')}</dl>`}
+function inspector(){let info='',act='';
+ if(!sel){info=`<p class="tip">${T('sel0')}</p><p class="tip">${T('sel0b')}</p>`}
+ else if(sel.k==='s'){const s=S[sel.id],a=aspect(s.id);const nx=nav(s.blk,s.end);
+  info=`<div class="kind">${T(s.c?'k_ctrl':'k_auto')}</div><h3 class="mono">${s.id}</h3>`+kv([['f_asp',`<span style="color:${a==='X'?'#ff8a5c':AC_COL[a]}">● ${T('a_'+a)}</span>`],['f_prot',esc(s.c?R.filter(r=>r.sig===s.id).map(r=>bName(r.dest)).join(' / '):nx?bName(nx.blk):'–')]]);
+  if(s.c)act+=R.filter(r=>r.sig===s.id).map(r=>{const w=r.st==='free'?why(r):null;return`<div class="rrow"><div><div class="mono">${r.id}</div><div class="c-mut" style="font-size:13px">${esc(bName(r.dest))} · ${T('r_'+r.st)}</div>${w?`<div class="why">${esc(w)}</div>`:''}</div>${r.st==='free'?`<button class="btn" data-a="set:${r.id}" ${w?'disabled style="opacity:.45"':''}>${T('b_set')}</button>`:(r.st==='set'||r.st==='setting')?`<button class="btn" data-a="can:${r.id}">${T('b_can')}</button>`:''}</div>`}).join('');
+  act+=`<div class="acts" style="margin-top:8px"><button class="btn ${s.fail?'gold':'warn'}" data-a="sf:${s.id}">${T(s.fail?'b_lr':'b_lf')}</button></div>`}
+ else if(sel.k==='p'){const P=PT[sel.id],lk=ptLock(sel.id);
+  info=`<div class="kind">${T('k_pt')}</div><h3 class="mono">${P.id}</h3>`+kv([['f_pos',P.mv?T('p_mv'):P.fail?'–':T('p_'+P.pos)],['f_lock',P.fail?`<span class="c-fault">${T('p_fl')}</span>`:lk?T('p_'+lk):T('p_free')]]);
+  act=`<div class="acts"><button class="btn" data-a="tp:${P.id}:N" ${P.pos==='N'||lk||P.fail||P.mv?'disabled style="opacity:.45"':''}>${T('b_tN')}</button><button class="btn" data-a="tp:${P.id}:R" ${P.pos==='R'||lk||P.fail||P.mv?'disabled style="opacity:.45"':''}>${T('b_tR')}</button><button class="btn ${P.fail?'gold':'warn'}" data-a="pf:${P.id}">${T(P.fail?'b_pr':'b_pf')}</button></div>`}
+ else if(sel.k==='b'){const b=B[sel.id];
+  info=`<div class="kind">${T('k_blk')}</div><h3>${esc(bName(b.id))}</h3>`+kv([['f_len',`<span class="mono">${Math.round(b.L)} m</span>`],['f_lim',`<span class="mono">${b.lim} km/h</span>`],['f_zone',T(b.zone==='ug'?'z_ug':b.zone==='dep'?'z_dep':'z_el')],['f_occ',b.fail?`<span class="c-wait">${T('failed')}</span>`:occ[b.id]?`<span class="c-fault">${occ[b.id]}</span>`:T('clear')]]);
+  act=`<div class="acts"><button class="btn ${b.fail?'gold':'warn'}" data-a="tf:${b.id}">${T(b.fail?'b_tr':'b_tf')}</button></div>`}
+ else if(sel.k==='t'){const t=trains.find(x=>x.id===sel.id);if(!t){sel=null;return inspector()}
+  const[c,l]=tState(t);const nx=nextStop(t);const s=sigAt(t.blk,t.exit);const atRed=t.state==='run'&&t.v<.05&&s&&red(aspect(s.id))&&B[t.blk].L-t.s<16;
+  info=`<div class="kind">${T('k_tr')}</div><h3 class="mono">${t.id}</h3>`+kv([['f_loc',esc(bName(t.blk))],['f_spd',`<span class="mono">${kmh(t.v)} km/h</span>`],['f_tgt',`<span class="mono">${t.state==='run'?kmh(t.vt):0} km/h</span>`],['f_ma',`<span class="mono">${t.state!=='run'?'–':isFinite(t.ma)?Math.round(t.ma)+' m':'> 1600 m'}</span>`],['f_st',`<span class="pill c-${c}">${esc(l)}</span>`],...(t.state==='dwell'?[['f_dw',`<span class="mono">${Math.max(0,Math.ceil(t.dwell))} s</span>`]]:[]),['f_nx',nx?esc(T('st_'+nx)):'–']]);
+  act=`<div class="acts"><button class="btn" data-a="hold:${t.id}">${T(t.hold?'b_rel':'b_hold')}</button><button class="btn gold" data-a="dep:${t.id}">${T(t.toDepot?'b_undep':'b_dep')}</button>${atRed&&t.pass!==s.id?`<button class="btn" data-a="pass:${t.id}">${T('b_pass')} ${s.id}</button>`:''}<button class="btn ${t.state==='fault'?'gold':'warn'}" data-a="flt:${t.id}">${T(t.state==='fault'?'b_rst':'b_flt')}</button></div>`}
+ setH($('inspInfo'),info);setH($('inspAct'),act)}
+function staticText(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+ document.querySelectorAll('[data-i]').forEach(el=>{const k=el.dataset.i;if(k==='welcome')el.innerHTML=T(k);else el.textContent=T(k)});
+ $('langB').textContent=$('langI').textContent=lang==='ar'?'English':'العربية';
+ $('legend').innerHTML=[['#3b5260','lg_free'],['#ff5157','lg_occ'],['#2ec4b6','lg_rt'],['repeating-linear-gradient(45deg,#ff8a5c 0 3px,transparent 3px 6px)','lg_fail']].map(([c,k])=>`<span><i style="background:${c}"></i>${T(k)}</span>`).join('')+[['G','#35d07f'],['Y','#ffc53d'],['R','#ff5157']].map(([a,c])=>`<span><i class="d" style="background:${c}"></i>${T('lg_'+a)}</span>`).join('')+`<span>◎ ${T('lg_ctrl')}</span>`;
+ $('exG').innerHTML=D[lang].ex.map(([a,b])=>`<div><b>${esc(a)}</b>${esc(b)}</div>`).join('');
+ $('arsB').title=lang==='ar'?'ضبط المسار الآلي':'Automatic route setting';
+ for(const el of [$('kpis'),$('trT'),$('alL'),$('rtT'),$('sigC'),$('occC'),$('ptC'),$('logL'),$('inspInfo'),$('inspAct')])el._h=null;
+ buildSch();buildProf();drawFrame();panels()}
+
+/* ---------- interaction ---------- */
+function act(a){const[k,x,y]=a.split(':');
+ if(k==='lang'){lang=lang==='en'?'ar':'en';staticText();return}
+ if(k==='pause')paused=!paused;
+ else if(k==='spd'){speed=+x;document.querySelectorAll('#spd button').forEach(b=>b.classList.toggle('on',b.dataset.a===a))}
+ else if(k==='ars')ars=!ars;
+ else if(k==='esa'){esa=!esa;log(esa?'lg_esa1':'lg_esa0',{},esa?'e':'g')}
+ else if(k==='dispatch'){if(!depot.length)log('dep_none',{},'w');else if(occd('DL'))log('dep_busy',{},'w');else{const id=depot.shift();const t=mk(id,'DL','B',30,0);trains.push(t);log('lg_disp',{t:id},'g')}}
+ else if(k==='set'){const r=R.find(r=>r.id===x+':'+(y||'')||r.id===a.slice(4));setRoute(r,'by_op')}
+ else if(k==='can'){cancelRoute(R.find(r=>r.id===a.slice(4)))}
+ else if(k==='sf'){S[x].fail=!S[x].fail;if(!S[x].fail){clearA('sg:'+x);log('lg_ok',{x},'g')}}
+ else if(k==='tp')throwPt(x,y);
+ else if(k==='pf'){const P=PT[x];P.fail=!P.fail;if(!P.fail){if(P.pos==null){P.pos=P.to||'N';P.mv=0}clearA('pt:'+x);log('lg_ok',{x},'g')}}
+ else if(k==='tf'){B[x].fail=!B[x].fail;if(!B[x].fail){clearA('tc:'+x);log('lg_ok',{x},'g')}}
+ else if(k==='hold'){const t=trains.find(t=>t.id===x);t.hold=!t.hold;if(!t.hold)log('lg_relh',{t:x});else if(t.state==='dwell')log('lg_hold',{t:x,st:'@st_'+B[t.blk].plat})}
+ else if(k==='dep'){const t=trains.find(t=>t.id===x);t.toDepot=!t.toDepot;log(t.toDepot?'lg_dq':'lg_dqx',{t:x})}
+ else if(k==='pass'){const t=trains.find(t=>t.id===x);const s=sigAt(t.blk,t.exit);t.pass=s.id;log('lg_pass',{t:x,s:s.id},'w')}
+ else if(k==='flt'){const t=trains.find(t=>t.id===x);if(t.state==='fault'){t.state='run';clearA('tr:'+x);log('lg_rsto',{t:x},'g')}else{t.state='fault'}}
+ else if(k==='ack'){const al=alarms.find(al=>al.key===a.slice(4));if(al)al.ack=true}
+ dirty=true;AC={};monitor();panels();drawFrame()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){act(b.dataset.a);return}});
+document.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-k]');if(!k||e.target.closest('[data-a]'))return;const[t,...rest]=k.dataset.k.split(':');sel={k:t,id:rest.join(':')};dirty=true;drawFrame();panels()});
+$('enter').addEventListener('click',()=>{$('intro').classList.add('out');const bt=$('boot');bt.classList.add('on');
+ const lines=lang==='ar'?['تهيئة نظام التشابك…','ربط الإشراف الآلي على القطارات…','تفعيل الحماية الآلية للقطارات…','مركز التحكم بالعمليات جاهز']:['Initialising interlocking…','Connecting ATS…','Arming ATP…','Operations Control Centre ready'];
+ $('bootTxt').innerHTML=lines.map((l,i)=>`<div style="animation-delay:${.15+i*.3}s">› ${l}</div>`).join('');
+ setTimeout(()=>{bt.style.transition='opacity .6s';bt.style.opacity='0';$('app').classList.add('on');paused=false},1700);
+ setTimeout(()=>{bt.classList.remove('on');bt.style.opacity='';$('intro').style.display='none'},2400)});
+
+/* ---------- loop ---------- */
+let dirty=true,last=performance.now(),pT=0,accum=0;
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+ if(!paused){accum+=dt*speed;let n=0;while(accum>=.1&&n<200){step(.1);accum-=.1;n++}}
+ drawFrame();pT+=dt;if(pT>.25){pT=0;panels()}requestAnimationFrame(loop)}
+paused=true;log('lg_on',{},'g');staticText();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
