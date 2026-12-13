@@ -1,0 +1,3 @@
+Windows: install Python + LibreOffice, then double-click run.bat (opens http://127.0.0.1:8080)
+Mac/Linux: ./run.sh
+Online: push this folder to GitHub and deploy on Render (render.yaml + Dockerfile included).

@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: tuwaiq
+    runtime: docker
+    plan: starter
+    disk: {name: data, mountPath: /data, sizeGB: 1}
+    envVars:
+      - {key: TUWAIQ_MONTHLY_LIMIT, value: "30"}
+      - {key: ANTHROPIC_API_KEY, sync: false}
