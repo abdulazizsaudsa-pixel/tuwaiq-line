@@ -2,6 +2,7 @@ services:
   - type: web
     name: tuwaiq
     runtime: docker
+    branch: tuwaiq-app
     plan: starter
     disk: {name: data, mountPath: /data, sizeGB: 1}
     envVars:
