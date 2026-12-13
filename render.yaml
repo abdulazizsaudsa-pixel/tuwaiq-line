@@ -3,8 +3,8 @@ services:
     name: tuwaiq
     runtime: docker
     branch: tuwaiq-app
-    plan: starter
-    disk: {name: data, mountPath: /data, sizeGB: 1}
+    plan: free
     envVars:
+      - {key: TUWAIQ_DATA, value: /tmp/tuwaiq}
       - {key: TUWAIQ_MONTHLY_LIMIT, value: "30"}
       - {key: ANTHROPIC_API_KEY, sync: false}
